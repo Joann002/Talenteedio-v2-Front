@@ -3,24 +3,14 @@
     <div class="blog-page">
     <PublicNav />
 
-    <!-- ══ HERO ══ -->
-    <section class="blog-hero">
-      <div class="blog-hero-overlay"></div>
-      <div class="container hero-inner">
-        <div class="hero-badge">{{ t('blog.hero.label') }}</div>
-        <h1 class="hero-title">
-          {{ t('blog.hero.title').split(' ').slice(0, -1).join(' ') }}
-          <em>{{ t('blog.hero.title').split(' ').slice(-1).join(' ') }}</em>
-        </h1>
-        <p class="hero-sub">{{ t('blog.hero.description') }}</p>
-        <div class="hero-stats">
-          <div class="hero-stat">
-            <span class="hero-stat-num">{{ totalArticles || '—' }}</span>
-            <span class="hero-stat-lbl">{{ t('blog.articles') }}</span>
-          </div>
-        </div>
-      </div>
-    </section>
+    <PublicPageHeader
+      :eyebrow="t('blog.hero.label')"
+      :title="t('blog.hero.title')"
+      :description="t('blog.hero.description')"
+      image="/images/Gemini_Generated_Image_2i225i2i225i2i22.webp"
+    >
+      <template #meta><strong>{{ loading ? '—' : totalArticles }}</strong><span>{{ t('blog.articles') }}</span></template>
+    </PublicPageHeader>
 
     <!-- ══ CORPS ══ -->
     <section class="blog-body">
@@ -211,6 +201,7 @@ import { ref, computed, onMounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
 import PublicNav from './PublicNav.vue'
+import PublicPageHeader from './shared/PublicPageHeader.vue'
 import Footer from './Footer.vue'
 import LoadedImage from './shared/LoadedImage.vue'
 
@@ -352,84 +343,6 @@ onMounted(async () => {
 /* ════════════════════════════════
    HERO
 ════════════════════════════════ */
-.blog-hero {
-  background: url('/images/Gemini_Generated_Image_2i225i2i225i2i22.png') center/cover no-repeat;
-  position: relative;
-  overflow: hidden;
-  height: 80vh;
-  min-height: 500px;
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.blog-hero-overlay {
-  position: absolute;
-  inset: 0;
-  background: rgba(0,0,0,.35);
-  z-index: 0;
-}
-
-.hero-inner {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  align-self: stretch;
-  justify-content: center;
-}
-
-.hero-badge {
-  display: inline-flex;
-  align-items: center;
-  background: rgba(255,255,255,.25);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
-  padding: 6px 18px;
-  border-radius: 50px;
-  margin-bottom: 16px;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 2px 10px rgba(0,0,0,.15);
-}
-
-.hero-title {
-  font-family: 'Sarun Pro', sans-serif;
-  font-size: 56px;
-  font-weight: 800;
-  line-height: 1.2;
-  text-transform: uppercase;
-  margin: 0 0 20px;
-  color: #fff;
-  text-shadow: 0 2px 20px rgba(0,0,0,.3);
-}
-.hero-title em { color: var(--orange); font-style: normal; }
-
-.hero-sub {
-  font-size: 22px;
-  color: rgba(255,255,255,.95);
-  line-height: 1.5;
-  max-width: 650px;
-  margin: 0 0 24px;
-  text-shadow: 0 1px 10px rgba(0,0,0,.2);
-}
-
-.hero-stats { display: flex; align-items: center; gap: 24px; }
-.hero-stat  { display: flex; flex-direction: column; gap: 2px; }
-.hero-stat-num {
-  font-family: 'Sarun Pro', sans-serif;
-  font-size: 36px; font-weight: 800;
-  color: #fff; line-height: 1;
-  text-shadow: 0 2px 10px rgba(0,0,0,.2);
-}
-.hero-stat-lbl {
-  font-size: 12px; color: rgba(255,255,255,.7);
-  text-transform: uppercase; letter-spacing: .8px;
-}
-
 /* ════════════════════════════════
    CORPS
 ════════════════════════════════ */
@@ -605,6 +518,9 @@ onMounted(async () => {
 }
 @media (max-width: 768px) {
   .sidebar-widget { min-width: 100%; }
+}
+@media (max-width: 600px) {
+  .blog-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ── Card ── */
