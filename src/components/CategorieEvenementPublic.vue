@@ -3,26 +3,13 @@
   <PublicNav />
   <div class="cat-event-page" v-if="categorie">
 
-    <!-- ══ HERO ══ -->
-    <section class="cat-hero" :style="heroStyle">
-      <img
-        v-if="categorie.image_url"
-        :key="categorie.image_url"
-        :src="categorie.image_url"
-        alt=""
-        class="cat-hero-probe"
-        @load="heroBgVisible = true"
-        @error="heroBgVisible = true"
-      />
-      <div class="cat-hero-overlay"></div>
-      <div class="container">
-        <div class="cat-hero-content fade-in">
-          <span class="label-white">{{ t('evenements.label') }}</span>
-          <h1>{{ categorie.titre }}</h1>
-          <p v-if="categorie.description">{{ categorie.description }}</p>
-        </div>
-      </div>
-    </section>
+    <PublicPageHeader
+      :eyebrow="t('evenements.label')"
+      :title="categorie.titre"
+      :description="categorie.description || ''"
+      :image="categorie.image_url || ''"
+      :full-title="categorie.titre?.trim().toLowerCase() === 'africa talent summit luxembourg'"
+    />
 
     <!-- ══ VIDÉO (si disponible) ══ -->
     <section v-if="categorie.video_url" class="cat-video">
@@ -211,6 +198,7 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
 import PublicNav from './PublicNav.vue'
+import PublicPageHeader from './shared/PublicPageHeader.vue'
 import Footer from './Footer.vue'
 import LoadedImage from './shared/LoadedImage.vue'
 
@@ -220,23 +208,6 @@ const route     = useRoute()
 const categorie = ref(null)
 const loading   = ref(true)
 const openFaq   = ref(null)
-const heroBgVisible = ref(false)
-
-watch(
-  () => categorie.value?.image_url,
-  (url) => {
-    heroBgVisible.value = !url
-  },
-  { immediate: true },
-)
-
-const heroStyle = computed(() => {
-  if (categorie.value?.image_url && heroBgVisible.value) {
-    return { '--cat-bg': `url('${categorie.value.image_url}')` }
-  }
-  return {}
-})
-
 // Un détail peut être une simple string (format actuel) ou un objet { titre, description } (legacy)
 const detailTitle = (d) => (d && typeof d === 'object') ? (d.titre || '') : ''
 const detailText  = (d) => (d && typeof d === 'object') ? (d.description || d.titre || '') : (d || '')
@@ -315,66 +286,6 @@ onMounted(() => load(route.params.id))
 <style scoped>
 .cat-event-page { min-height: 100vh; background: #fff; }
 
-/* ── Hero ── */
-.cat-hero {
-  position: relative; 
-  padding: 0; 
-  color: #fff;
-  background: linear-gradient(135deg, #040a5d, #192bc2);
-  background-image: var(--cat-bg);
-  background-size: cover; 
-  background-position: center;
-  height: 80vh;
-  min-height: 500px; 
-  display: flex; 
-  align-items: center;
-}
-.cat-hero[style] { background-image: var(--cat-bg, none); }
-.cat-hero-overlay {
-  position: absolute; inset: 0;
-  background: rgba(0, 0, 0, 0.3);
-}
-.cat-hero-probe {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-  border: 0;
-}
-.cat-hero-content { 
-  position: relative; 
-  z-index: 1; 
-  max-width: 700px; 
-}
-.cat-hero-content h1 { 
-  font-size: 56px; 
-  font-weight: 800; 
-  margin: 12px 0 20px; 
-  line-height: 1.2;
-  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.3);
-}
-.cat-hero-content p  { 
-  font-size: 20px; 
-  opacity: .95; 
-  line-height: 1.6;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.2);
-}
-.label-white {
-  display: inline-block; 
-  background: rgba(255,255,255,.25); 
-  color: #fff;
-  font-size: 12px; 
-  font-weight: 700; 
-  letter-spacing: 1.2px; 
-  text-transform: uppercase;
-  padding: 6px 18px; 
-  border-radius: 50px; 
-  margin-bottom: 16px;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
-}
-
 /* ── Vidéo ── */
 .cat-video { padding: 60px 0; background: var(--light-bg, #f5f7fa); }
 .cat-video-player { width: 100%; max-height: 480px; border-radius: 14px; box-shadow: 0 8px 32px rgba(0,0,0,.15); }
@@ -391,7 +302,7 @@ onMounted(() => load(route.params.id))
 
 /* ── Détails ── */
 .cat-details { padding: 80px 0; background: #fff; }
-.cat-details-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 24px; }
+.cat-details-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 24px; }
 .cat-detail-item {
   display: flex; gap: 16px; align-items: flex-start;
   background: var(--light-bg, #f5f7fa); border-radius: 12px; padding: 20px;
@@ -407,7 +318,7 @@ onMounted(() => load(route.params.id))
 /* ── Événements ── */
 .cat-events { padding: 80px 0; background: var(--light-bg, #f5f7fa); }
 .cat-events-empty { text-align: center; color: var(--body-text); font-size: 15px; padding: 24px 0; }
-.cat-events-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 28px; }
+.cat-events-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 28px; }
 .cat-event-card {
   background: #fff; border-radius: 14px; overflow: hidden;
   box-shadow: 0 2px 12px rgba(0,0,0,.07);
@@ -482,7 +393,7 @@ onMounted(() => load(route.params.id))
 
 /* ── Témoignages ── */
 .cat-temoignages { padding: 80px 0; background: var(--light-bg, #f5f7fa); }
-.cat-temoignages-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 24px; }
+.cat-temoignages-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 24px; }
 .temoignage-card {
   background: #fff; border-radius: 14px; padding: 28px;
   box-shadow: 0 2px 12px rgba(0,0,0,.07);
