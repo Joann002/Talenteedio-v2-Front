@@ -19,7 +19,9 @@
     "offer": "offre",
     "offers": "offres",
     "viewOffers": "Voir les offres",
-    "viewCompany": "Voir l'entreprise"
+    "viewCompany": "Voir l'entreprise",
+    "event": "événement",
+    "events": "événements"
   },
   "empty": "Aucune entreprise trouvée.",
   "detail": {
