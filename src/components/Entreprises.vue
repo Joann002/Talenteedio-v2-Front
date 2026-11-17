@@ -1,813 +1,230 @@
 <template>
   <div class="page-wrapper">
     <div class="entreprises-page">
-    <PublicNav />
+      <PublicNav />
+      <PublicPageHeader
+        :eyebrow="t('entreprises.hero.label')"
+        :title="t('entreprises.hero.title')"
+        :description="t('entreprises.hero.description')"
+        image="/images/Gemini_Generated_Image_qnpq2xqnpq2xqnpq.webp"
+      >
+        <template #meta>
+          <strong>{{ loading ? '—' : entreprises.length }}</strong>
+          <span>{{ t(entreprises.length === 1 ? 'entreprises.results.company' : 'entreprises.results.companies') }}</span>
+        </template>
+      </PublicPageHeader>
 
-    <!-- ══ HERO ══ -->
-    <section class="ent-hero">
-      <div class="ent-hero-overlay"></div>
-      <div class="container hero-inner">
-        <div class="hero-badge">
-          <span class="hero-badge-dot"></span>
-          {{ t('entreprises.hero.label') }}
-        </div>
-        <h1 class="hero-title">
-          {{ t('entreprises.hero.title').split(' ').slice(0, -2).join(' ') }}
-          <em>{{ t('entreprises.hero.title').split(' ').slice(-2).join(' ') }}</em>
-        </h1>
-        <p class="hero-sub">{{ t('entreprises.hero.description') }}</p>
-        <div class="hero-stats">
-          <div class="hero-stat">
-            <span class="hero-stat-num">{{ entreprises.length || '—' }}</span>
-            <span class="hero-stat-lbl">{{ t('entreprises.results.companies') }}</span>
-          </div>
-        </div>
-
-        <!-- Barre de recherche dans le hero -->
-        <div class="hero-search">
-          <i class="fa-solid fa-magnifying-glass hero-search-icon"></i>
-          <input
-            class="hero-search-input"
-            type="text"
-            v-model="search"
-            :placeholder="t('entreprises.search.placeholder')"
-            @input="debouncedSearch"
-          />
-          <button class="hero-search-btn" @click="() => {}">
-            {{ t('common.search') }}
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ══ CORPS ══ -->
-    <section class="ent-body">
-      <div class="container">
-
-        <!-- Tabs secteurs -->
-        <div class="sector-tabs-wrap">
-          <button class="sector-arrow sector-arrow--left" @click="scrollTabs(-200)" :class="{ 'sector-arrow--hidden': !canScrollLeft }">
-            <i class="fa-solid fa-chevron-left"></i>
-          </button>
-          <div class="sector-tabs" ref="tabsRef" @scroll="updateArrows">
-            <button
-              class="sector-tab"
-              :class="{ 'sector-tab--active': activeSector === null }"
-              @click="activeSector = null"
-            >{{ t('entreprises.filters.all') }}</button>
-            <button
-              v-for="s in sectors"
-              :key="s.id"
-              class="sector-tab"
-              :class="{ 'sector-tab--active': activeSector === s.id }"
-              @click="activeSector = s.id"
-            >{{ s.name }}</button>
-          </div>
-          <button class="sector-arrow sector-arrow--right" @click="scrollTabs(200)" :class="{ 'sector-arrow--hidden': !canScrollRight }">
-            <i class="fa-solid fa-chevron-right"></i>
-          </button>
-        </div>
-
-        <!-- Résultats header -->
-        <div class="results-header">
-          <div class="results-left">
-            <div class="results-count" v-if="!loading">
-              <span class="results-num">{{ filtered.length }}</span>
-              <span class="results-label">{{ filtered.length !== 1 ? t('entreprises.results.companies') : t('entreprises.results.company') }}</span>
-            </div>
-            <span class="results-count results-loading" v-else>
-              <i class="fa-solid fa-circle-notch fa-spin"></i> {{ t('common.loading') }}
-            </span>
-
-            <div v-if="search.trim() || activeSector !== null" class="active-filters">
-              <span class="filters-label">{{ t('common.filteredBy') }}</span>
-              <span v-if="search.trim()" class="filter-tag">
-                <i class="fa-solid fa-magnifying-glass"></i>
-                {{ search }}
-                <button @click="search = ''" aria-label="Retirer ce filtre"><i class="fa-solid fa-xmark"></i></button>
+      <section class="company-tools" :aria-label="t('common.search')">
+        <div class="company-container">
+          <form class="company-search" role="search" @submit.prevent="showResults">
+            <label class="company-search-field">
+              <span class="company-field-label">{{ t('entreprises.search.placeholder') }}</span>
+              <span class="company-input-wrap">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <input v-model="search" type="search" :placeholder="t('entreprises.search.placeholder')" />
               </span>
-              <span v-if="activeSector !== null" class="filter-tag filter-tag--sector">
-                <i class="fa-solid fa-industry"></i>
-                {{ sectors.find(s => s.id === activeSector)?.name }}
-                <button @click="activeSector = null" aria-label="Retirer ce filtre"><i class="fa-solid fa-xmark"></i></button>
-              </span>
+            </label>
+            <button type="submit" class="company-search-button">{{ t('common.search') }}<i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+          </form>
+          <div v-if="sectors.length" class="company-sectors">
+            <span id="company-sector-label" class="company-field-label">{{ t('entreprises.detail.sector') }}</span>
+            <div class="company-sector-list" role="group" aria-labelledby="company-sector-label">
+              <button type="button" class="company-sector" :class="{ 'company-sector--active': activeSector === null }" :aria-pressed="activeSector === null" @click="activeSector = null">{{ t('entreprises.filters.all') }}</button>
+              <button v-for="sector in sectors" :key="sector.id" type="button" class="company-sector" :class="{ 'company-sector--active': activeSector === sector.id }" :aria-pressed="activeSector === sector.id" :title="sector.name" @click="activeSector = sector.id">{{ sector.name }}</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="company-results" ref="resultsRef" class="ent-body" :aria-busy="loading">
+        <div class="company-container">
+          <div class="company-results-header">
+            <p class="company-results-count" role="status">
+              <template v-if="loading">{{ t('common.loading') }}</template>
+              <template v-else><strong>{{ filtered.length }}</strong> {{ t(filtered.length === 1 ? 'entreprises.results.company' : 'entreprises.results.companies') }}</template>
+            </p>
+            <button v-if="hasFilters" type="button" class="company-reset" @click="resetFilters"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i>{{ t('common.reset') }}</button>
+          </div>
+
+          <div v-if="hasFilters" class="company-active-filters">
+            <button v-if="search.trim()" type="button" class="company-filter" :aria-label="`${t('common.actions.clear')} : ${search}`" @click="search = ''">{{ search }}<i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+            <button v-if="activeSector !== null" type="button" class="company-filter" :aria-label="`${t('common.actions.clear')} : ${selectedSector}`" @click="activeSector = null">{{ selectedSector }}<i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+          </div>
+
+          <div v-if="loading" class="ent-grid" aria-hidden="true">
+            <div v-for="n in 6" :key="n" class="ent-card company-skeleton">
+              <div class="company-sk-logo"></div><div class="company-sk-line"></div><div class="company-sk-line"></div><div class="company-sk-line company-sk-line--short"></div>
             </div>
           </div>
 
-          <button class="btn-reset" v-if="search.trim() || activeSector !== null" @click="search = ''; activeSector = null">
-            <i class="fa-solid fa-rotate-left"></i> {{ t('common.reset') }}
-          </button>
-        </div>
+          <div v-else-if="filtered.length" class="ent-grid">
+            <router-link v-for="company in filtered" :key="company.id" :to="`/entreprises/${company.id}`" class="ent-card ent-card--link">
+              <div class="company-card-head">
+                <div class="company-logo">
+                  <img v-if="company.logo_url && !failedLogos.has(company.id)" :src="company.logo_url" loading="lazy" :alt="company.nom" width="64" height="64" @error="failedLogos.add(company.id)" />
+                  <span v-else>{{ company.nom?.charAt(0).toUpperCase() || 'T' }}</span>
+                </div>
+                <span v-if="company.activity_sector?.name" class="company-sector-badge" :title="company.activity_sector.name">{{ company.activity_sector.name }}</span>
+              </div>
+              <div class="company-identity">
+                <h3 class="ent-name" :title="company.nom">{{ company.nom }}</h3>
+                <p v-if="company.ville || company.pays" class="company-location"><i class="fa-solid fa-location-dot" aria-hidden="true"></i>{{ [company.ville, company.pays].filter(Boolean).join(', ') }}</p>
+              </div>
+              <p v-if="company.description" class="company-description">{{ stripHtml(company.description) }}</p>
+              <div class="company-stats">
+                <div><strong>{{ company.offres_count ?? 0 }}</strong><span>{{ t(company.offres_count === 1 ? 'entreprises.card.offer' : 'entreprises.card.offers') }}</span></div>
+                <div><strong>{{ company.evenements_count ?? 0 }}</strong><span>{{ t(company.evenements_count === 1 ? 'entreprises.card.event' : 'entreprises.card.events') }}</span></div>
+                <div><strong>{{ company.articles_count ?? 0 }}</strong><span>{{ t(company.articles_count === 1 ? 'entreprises.detail.article' : 'entreprises.detail.articles') }}</span></div>
+              </div>
+              <span class="company-card-action">{{ t('entreprises.card.viewCompany') }}<i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+            </router-link>
+          </div>
 
-        <!-- Skeleton -->
-        <div v-if="loading" class="ent-grid">
-          <div v-for="n in 8" :key="n" class="ent-card ent-card--skeleton">
-            <div class="sk-logo-wrap"><div class="sk-logo"></div></div>
-            <div class="sk-lines" style="align-items:center">
-              <div class="sk-line sk-line--lg"></div>
-              <div class="sk-line sk-line--sm"></div>
-            </div>
-            <div class="sk-lines" style="align-items:center;margin-top:4px">
-              <div class="sk-line sk-line--md"></div>
-              <div class="sk-line sk-line--md"></div>
-            </div>
-            <div class="sk-footer"></div>
+          <div v-else class="company-empty">
+            <span class="company-empty-icon"><i class="fa-solid fa-building" aria-hidden="true"></i></span>
+            <p>{{ t('entreprises.empty') }}</p>
+            <button type="button" class="company-search-button" @click="resetFilters">{{ t('common.reset') }}</button>
           </div>
         </div>
-
-        <!-- Résultats -->
-        <div v-else-if="filtered.length" class="ent-grid">
-          <router-link
-            v-for="e in filtered"
-            :key="e.id"
-            :to="`/entreprises/${e.id}`"
-            class="ent-card ent-card--link"
-          >
-            <!-- Logo centré -->
-            <div class="ent-logo-wrap">
-              <div class="ent-logo">
-                <img v-if="e.logo_url" v-lazy="e.logo_url" :alt="e.nom" />
-                <span v-else class="ent-initials">{{ e.nom.charAt(0).toUpperCase() }}</span>
-              </div>
-            </div>
-
-            <!-- Nom + adresse -->
-            <div class="ent-identity">
-              <h3 class="ent-name">{{ e.nom }}</h3>
-              <span v-if="e.ville || e.pays" class="ent-location-badge">
-                <i class="fa-solid fa-location-dot"></i>
-                {{ [e.ville, e.pays].filter(Boolean).join(', ') }}
-              </span>
-            </div>
-
-            <!-- Slogan / description -->
-            <p v-if="e.description" class="ent-desc">{{ truncate(e.description, 90) }}</p>
-
-            <!-- Badges compteurs -->
-            <div class="ent-badges">
-              <div class="ent-badge-item">
-                <span class="ent-badge-num">{{ e.evenements_count }}</span>
-                <span class="ent-badge-lbl">événement{{ e.evenements_count !== 1 ? 's' : '' }}</span>
-              </div>
-              <span class="ent-badge-sep">|</span>
-              <div class="ent-badge-item">
-                <span class="ent-badge-num">{{ e.offres_count }}</span>
-                <span class="ent-badge-lbl">{{ e.offres_count !== 1 ? t('entreprises.card.offers') : t('entreprises.card.offer') }}</span>
-              </div>
-              <span class="ent-badge-sep">|</span>
-              <div class="ent-badge-item">
-                <span class="ent-badge-num">{{ e.articles_count }}</span>
-                <span class="ent-badge-lbl">article{{ e.articles_count !== 1 ? 's' : '' }}</span>
-              </div>
-            </div>
-          </router-link>
-        </div>
-
-        <!-- Vide -->
-        <div v-else class="ent-empty">
-          <div class="empty-icon"><i class="fa-solid fa-building-circle-xmark"></i></div>
-          <p class="empty-title">{{ t('entreprises.empty') }}</p>
-          <button class="btn btn--blue" @click="search = ''; activeSector = null">{{ t('common.reset') }}</button>
-        </div>
-
-      </div>
-    </section>
-
+      </section>
     </div>
-
-    <!-- ══ FOOTER ══ -->
     <Footer />
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
 import PublicNav from './PublicNav.vue'
 import Footer from './Footer.vue'
+import PublicPageHeader from './shared/PublicPageHeader.vue'
 
 const { t } = useI18n()
-const apiBase       = import.meta.env.VITE_API_URL || 'http://localhost:8000'
-const entreprises   = ref([])
-const sectors       = ref([])
-const loading       = ref(false)
-const search        = ref('')
-const activeSector  = ref(null)
-const tabsRef       = ref(null)
-const canScrollLeft  = ref(false)
-const canScrollRight = ref(false)
-
-const updateArrows = () => {
-  const el = tabsRef.value
-  if (!el) return
-  canScrollLeft.value  = el.scrollLeft > 0
-  canScrollRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
-}
-
-const scrollTabs = (px) => {
-  tabsRef.value?.scrollBy({ left: px, behavior: 'smooth' })
-}
+const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+const entreprises = ref([])
+const sectors = ref([])
+const loading = ref(true)
+const search = ref('')
+const activeSector = ref(null)
+const resultsRef = ref(null)
+const failedLogos = ref(new Set())
+const hasFilters = computed(() => Boolean(search.value.trim() || activeSector.value !== null))
+const selectedSector = computed(() => sectors.value.find(sector => sector.id === activeSector.value)?.name || '')
 
 const filtered = computed(() => {
-  let list = entreprises.value
-  if (search.value.trim()) {
-    const q = search.value.toLowerCase()
-    list = list.filter(e =>
-      e.nom.toLowerCase().includes(q) ||
-      e.activity_sector?.name?.toLowerCase().includes(q) ||
-      e.ville?.toLowerCase().includes(q)
-    )
-  }
-  if (activeSector.value !== null) {
-    list = list.filter(e => e.activity_sector?.id === activeSector.value)
-  }
-  return list
+  const query = search.value.trim().toLocaleLowerCase()
+  return entreprises.value.filter(company => {
+    const matchesSearch = !query || [company.nom, company.activity_sector?.name, company.ville, company.pays]
+      .some(value => value?.toLocaleLowerCase().includes(query))
+    return matchesSearch && (activeSector.value === null || company.activity_sector?.id === activeSector.value)
+  })
 })
 
-const load = async () => {
-  loading.value = true
+const stripHtml = value => value.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+const resetFilters = () => { search.value = ''; activeSector.value = null }
+const showResults = () => resultsRef.value?.scrollIntoView({
+  behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+  block: 'start',
+})
+
+onMounted(async () => {
   try {
-    const [entRes, refRes] = await Promise.all([
+    const [companiesResponse, referentialsResponse] = await Promise.all([
       axios.get(`${apiBase}/public/entreprises`),
       axios.get(`${apiBase}/public/referentiels`),
     ])
-    entreprises.value = entRes.data
-    sectors.value     = refRes.data.activity_sectors || []
-    await nextTick()
-    updateArrows()
-  } catch (e) {
-    console.error(e)
+    entreprises.value = companiesResponse.data
+    sectors.value = referentialsResponse.data.activity_sectors || []
+  } catch (error) {
+    console.error(error)
   } finally {
     loading.value = false
   }
-}
-
-let debounceTimer = null
-const debouncedSearch = () => {
-  clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(() => {}, 300)
-}
-
-const truncate = (str, len) => !str ? '' : str.length > len ? str.slice(0, len) + '…' : str
-
-onMounted(load)
+})
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;500;600;700;800&display=swap');
-
-:root {
-  --orange: #f29f1f;
-  --blue: #3a9bff;
-  --navy: #00235a;
-  --navy-head: #1c244b;
-  --navy-deep: #000c52;
-  --light-bg: #f5f7fc;
-  --border: #e0e4ef;
-  --radius-lg: 14px;
-  --shadow: 0 4px 20px rgba(0,0,0,0.10);
-  --shadow-lg: 0 8px 40px rgba(0,0,0,0.18);
-}
-
 .entreprises-page {
+  --company-navy: #040a5d;
+  --company-blue: #192bc2;
+  --company-orange: #f07c00;
+  --company-border: #e1e6f1;
+  --company-muted: #626d83;
   min-height: 100vh;
-  background: #fff;
+  background: #f6f7fb;
+  color: var(--company-navy);
   font-family: 'Open Sans', sans-serif;
 }
-
-/* ════════════════════════════════
-   HERO
-════════════════════════════════ */
-.ent-hero {
-  background: url('/images/Gemini_Generated_Image_qnpq2xqnpq2xqnpq.png') center/cover no-repeat;
-  position: relative;
-  overflow: hidden;
-  padding: 0;
-  color: #fff;
-  height: 80vh;
-  min-height: 500px;
-  display: flex;
-  align-items: center;
-  /* Le hero se termine proprement — pas de débordement */
-  flex-shrink: 0;
+.company-container { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--company-orange); outline-offset: 4px; }
+.company-tools { background: #fff; border-bottom: 1px solid var(--company-border); }
+.company-tools > .company-container { padding-top: 28px; padding-bottom: 28px; }
+.company-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 16px; margin: 0; }
+.company-search-field { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.company-field-label { display: block; color: #48536d; font-size: 11px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; }
+.company-input-wrap { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; border: 1px solid var(--company-border); border-radius: 8px; background: #f8f9fc; }
+.company-input-wrap > i { color: #78829b; font-size: 15px; }
+.company-input-wrap:focus-within { border-color: var(--company-blue); box-shadow: 0 0 0 3px rgba(25,43,194,.1); }
+.company-input-wrap input { width: 100%; min-width: 0; height: 100%; border: none; outline: none; background: transparent; color: var(--company-navy); font-size: 16px; }
+.company-input-wrap input::placeholder { color: #737d94; }
+.company-search-button { display: inline-flex; align-items: center; justify-content: center; gap: 20px; min-height: 48px; padding: 12px 24px; border: none; border-radius: 8px; background: var(--company-orange); color: var(--company-navy); font-size: 13px; font-weight: 700; transition: background .2s; }
+.company-search-button:hover { background: #ffac4b; }
+.company-sectors { display: flex; align-items: flex-start; gap: 24px; margin-top: 24px; padding-top: 22px; border-top: 1px solid #edf0f6; }
+.company-sectors > .company-field-label { flex-shrink: 0; padding-top: 14px; }
+.company-sector-list { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.company-sector { max-width: 250px; min-height: 44px; padding: 9px 16px; border: 1px solid var(--company-border); border-radius: 7px; background: #fff; color: #58627b; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .2s, color .2s, border-color .2s; }
+.company-sector:hover { border-color: #b8c1ec; color: var(--company-blue); }
+.company-sector--active, .company-sector--active:hover { background: var(--company-blue); border-color: var(--company-blue); color: #fff; }
+.ent-body { padding: 36px 0 72px; scroll-margin-top: calc(var(--site-bar-h, 72px) + 24px); }
+.company-results-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.company-results-count { margin: 0; color: var(--company-muted); font-size: 14px; }
+.company-results-count strong { color: var(--company-navy); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.company-reset { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 14px; border: 1px solid var(--company-border); border-radius: 8px; background: #fff; color: #58627b; font-size: 12px; }
+.company-reset:hover { color: var(--company-blue); border-color: #b8c1ec; }
+.company-active-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+.company-filter { display: inline-flex; align-items: center; gap: 12px; max-width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid #dce1f8; border-radius: 7px; background: #edf0ff; color: var(--company-blue); font-size: 12px; overflow-wrap: anywhere; }
+.company-filter i { flex-shrink: 0; }
+.ent-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.ent-card { display: flex; flex-direction: column; gap: 20px; min-width: 0; min-height: 360px; padding: 26px; border: 1px solid var(--company-border); border-radius: 14px; background: #fff; color: inherit; text-decoration: none; transition: border-color .2s, background .2s; }
+.ent-card:hover { border-color: #9eaade; background: #fdfdff; }
+.company-card-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; }
+.company-logo { display: grid; place-items: center; flex: 0 0 64px; height: 64px; overflow: hidden; border: 1px solid #e8ecf5; border-radius: 14px; background: #f5f6fc; color: var(--company-blue); font-size: 27px; font-weight: 700; }
+.company-logo img { display: block; width: 100%; height: 100%; padding: 8px; object-fit: contain; }
+.company-sector-badge { max-width: 60%; min-width: 0; padding: 6px 9px; border-radius: 5px; background: #eef0ff; color: #3445a9; font-size: 10px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.company-identity { min-width: 0; }
+.ent-name { margin: 0 0 10px; color: var(--company-navy); font-size: 22px; font-weight: 700; line-height: 1.35; letter-spacing: -.4px; text-transform: none; }
+.company-location { display: flex; align-items: flex-start; gap: 7px; margin: 0; color: var(--company-muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.company-location i { margin-top: 3px; }
+.company-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; margin: 0; color: var(--company-muted); font-size: 14px; line-height: 1.75; overflow-wrap: anywhere; }
+.company-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: auto; padding-top: 20px; border-top: 1px solid #edf0f6; }
+.company-stats > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.company-stats strong { color: var(--company-navy); font-size: 20px; font-weight: 700; line-height: 1.3; }
+.company-stats span { color: var(--company-muted); font-size: 12px; overflow-wrap: anywhere; }
+.company-card-action { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--company-blue); font-size: 12px; font-weight: 700; }
+.company-card-action i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #edf0ff; transition: background .2s, color .2s; }
+.ent-card:hover .company-card-action i { background: var(--company-blue); color: #fff; }
+.company-skeleton { min-height: 360px; pointer-events: none; }
+.company-sk-logo, .company-sk-line { border-radius: 6px; background: #ebedf5; animation: shimmer 1.4s ease-in-out infinite; }
+.company-sk-logo { width: 64px; height: 64px; border-radius: 14px; }
+.company-sk-line { width: 100%; height: 16px; }
+.company-sk-line--short { width: 60%; }
+.company-empty { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 56px 24px; border: 1px dashed #cfd6ea; border-radius: 14px; background: #fff; text-align: center; }
+.company-empty-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 18px; background: #edf0ff; color: var(--company-blue); font-size: 24px; }
+.company-empty p { margin: 0; color: var(--company-muted); font-size: 16px; }
+@keyframes shimmer { 50% { opacity: .45; } }
+@media (max-width: 1050px) { .ent-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .company-container { padding-right: 20px; padding-left: 20px; }
+  .company-tools > .company-container { padding-top: 24px; padding-bottom: 24px; }
+  .company-search { grid-template-columns: minmax(0, 1fr); }
+  .company-sectors { flex-direction: column; gap: 12px; }
+  .company-sectors > .company-field-label { padding-top: 0; }
+  .company-sector { max-width: 100%; }
+  .ent-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .ent-card { padding: 24px; }
 }
-
-.ent-hero-overlay {
-  position: absolute;
-  inset: 0;
-  background: rgba(0,0,0,.35);
-  z-index: 0;
-}
-
-.hero-inner {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  align-self: stretch;
-  justify-content: center;
-}
-
-.hero-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: rgba(255,255,255,.25);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
-  padding: 6px 18px;
-  border-radius: 50px;
-  margin-bottom: 16px;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 2px 10px rgba(0,0,0,.15);
-}
-
-.hero-badge-dot { display: none; }
-
-.hero-title {
-  font-family: 'Sarun Pro', sans-serif;
-  font-size: 56px;
-  font-weight: 800;
-  line-height: 1.2;
-  text-transform: uppercase;
-  margin: 0 0 20px;
-  color: #fff;
-  text-shadow: 0 2px 20px rgba(0,0,0,.3);
-}
-
-.hero-title em {
-  color: var(--orange);
-  font-style: normal;
-}
-
-.hero-sub {
-  font-size: 22px;
-  color: rgba(255,255,255,.95);
-  line-height: 1.5;
-  max-width: 650px;
-  margin: 0 0 24px;
-  text-shadow: 0 1px 10px rgba(0,0,0,.2);
-}
-
-.hero-stats { display: flex; align-items: center; gap: 24px; }
-.hero-stat  { display: flex; flex-direction: column; gap: 2px; }
-.hero-stat-num {
-  font-family: 'Sarun Pro', sans-serif;
-  font-size: 36px;
-  font-weight: 800;
-  color: #fff;
-  line-height: 1;
-  text-shadow: 0 2px 10px rgba(0,0,0,.2);
-}
-.hero-stat-lbl {
-  font-size: 12px;
-  color: rgba(255,255,255,.7);
-  text-transform: uppercase;
-  letter-spacing: .8px;
-}
-
-/* ════════════════════════════════
-   HERO SEARCH
-════════════════════════════════ */
-.hero-search {
-  position: relative;
-  display: flex;
-  align-items: center;
-  margin-top: 32px;
-  width: 100%;
-  max-width: 560px;
-  background: rgba(255,255,255,.15);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255,255,255,.3);
-  border-radius: 50px;
-  overflow: hidden;
-}
-
-.hero-search-icon {
-  position: absolute;
-  left: 20px;
-  color: rgba(255,255,255,.6);
-  font-size: 14px;
-  pointer-events: none;
-}
-
-.hero-search-input {
-  flex: 1;
-  background: transparent;
-  border: none;
-  outline: none;
-  padding: 14px 16px 14px 46px;
-  font-size: 15px;
-  color: #fff;
-  font-family: 'Open Sans', sans-serif;
-}
-.hero-search-input::placeholder { color: rgba(255,255,255,.5); }
-
-.hero-search-btn {
-  flex-shrink: 0;
-  margin: 5px;
-  padding: 9px 22px;
-  background: var(--orange);
-  border: none;
-  border-radius: 50px;
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  font-family: 'Open Sans', sans-serif;
-  transition: background .15s;
-}
-.hero-search-btn:hover { background: #e08e0a; }
-
-/* ════════════════════════════════
-   CORPS
-════════════════════════════════ */
-.ent-body {
-  background: var(--light-bg);
-  padding: 32px 0 80px;
-}
-
-/* Sector tabs */
-.sector-tabs-wrap {
-  margin-bottom: 20px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.sector-arrow {
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 1.5px solid var(--border);
-  background: #fff;
-  color: var(--navy);
-  font-size: 11px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all .15s;
-}
-.sector-arrow:hover { border-color: var(--blue); color: var(--blue); }
-.sector-arrow--hidden { opacity: 0; pointer-events: none; }
-
-.sector-tabs {
-  flex: 1;
-  display: flex;
-  gap: 8px;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  padding-bottom: 2px;
-  scrollbar-width: none;
-}
-.sector-tabs::-webkit-scrollbar { display: none; }
-
-.sector-tab {
-  flex-shrink: 0;
-  padding: 6px 16px;
-  border-radius: 50px;
-  border: 1.5px solid var(--border);
-  background: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  color: #6b7280;
-  cursor: pointer;
-  transition: all .15s;
-  white-space: nowrap;
-}
-.sector-tab:hover { border-color: var(--blue); color: var(--blue); }
-.sector-tab--active {
-  background: var(--navy);
-  border-color: var(--navy);
-  color: #fff;
-}
-
-/* Résultats header */
-.results-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 24px;
-  padding: 14px 18px;
-  background: #fff;
-  border-radius: 12px;
-  border: 1.5px solid var(--border);
-}
-
-.results-left {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
-.results-count {
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
-}
-
-.results-num {
-  font-family: 'Sarun Pro', sans-serif;
-  font-size: 26px;
-  font-weight: 800;
-  color: var(--navy);
-  line-height: 1;
-}
-
-.results-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: #6b7280;
-}
-
-.results-loading {
-  font-size: 13px;
-  color: #9ca3af;
-  gap: 6px;
-}
-
-/* Séparateur vertical entre count et filtres */
-.active-filters {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding-left: 14px;
-  border-left: 2px solid var(--border);
-}
-
-.filters-label {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .8px;
-  color: #9ca3af;
-  white-space: nowrap;
-}
-
-.filter-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: rgba(58,155,255,.10);
-  color: var(--blue);
-  border: 1px solid rgba(58,155,255,.25);
-  font-size: 12px;
-  font-weight: 600;
-  padding: 4px 8px 4px 10px;
-  border-radius: 50px;
-  transition: background .15s;
-}
-.filter-tag:hover { background: rgba(58,155,255,.18); }
-.filter-tag i:first-child { font-size: 10px; opacity: .7; }
-
-.filter-tag--sector {
-  background: rgba(242,159,31,.10);
-  color: var(--orange);
-  border-color: rgba(242,159,31,.25);
-}
-.filter-tag--sector:hover { background: rgba(242,159,31,.18); }
-
-.filter-tag button {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: inherit;
-  padding: 0;
-  margin-left: 2px;
-  font-size: 10px;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  opacity: .6;
-  transition: opacity .15s;
-}
-.filter-tag button:hover { opacity: 1; }
-
-.btn-reset {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  background: none;
-  border: none;
-  font-size: 12px;
-  font-weight: 700;
-  color: #9ca3af;
-  cursor: pointer;
-  font-family: 'Open Sans', sans-serif;
-  text-transform: uppercase;
-  letter-spacing: .6px;
-  transition: color .15s;
-  white-space: nowrap;
-}
-.btn-reset i { font-size: 11px; }
-.btn-reset:hover { color: #f43f5e; }
-
-/* ════════════════════════════════
-   GRILLE
-════════════════════════════════ */
-.ent-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 20px;
-}
-
-/* ════════════════════════════════
-   CARD
-════════════════════════════════ */
-.ent-card {
-  position: relative;
-  background: #fff;
-  border-radius: 16px;
-  border: 1.5px solid var(--border);
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  text-decoration: none;
-  color: inherit;
-  transition: border-color .2s, box-shadow .2s, transform .2s;
-}
-.ent-card:hover {
-  border-color: var(--blue);
-  box-shadow: var(--shadow-lg);
-  transform: translateY(-3px);
-}
-
-/* Logo centré */
-.ent-logo-wrap {
-  display: flex;
-  justify-content: center;
-  padding-bottom: 4px;
-}
-
-.ent-logo {
-  width: 68px;
-  height: 68px;
-  border-radius: 14px;
-  background: var(--light-bg);
-  border: 1.5px solid var(--border);
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.ent-logo img { width: 100%; height: 100%; object-fit: contain; padding: 8px; }
-.ent-initials {
-  font-family: 'Sarun Pro', sans-serif;
-  font-size: 28px;
-  font-weight: 800;
-  color: var(--blue);
-}
-
-/* Nom + adresse centrés */
-.ent-identity {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.ent-name {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--navy);
-  margin: 0;
-}
-
-.ent-location-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: rgba(58,155,255,.12);
-  color: var(--blue);
-  border: 1px solid rgba(58,155,255,.25);
-  font-size: 11px;
-  font-weight: 600;
-  padding: 3px 10px;
-  border-radius: 50px;
-}
-.ent-location-badge i { font-size: 10px; }
-
-/* Slogan / description */
-.ent-desc {
-  font-size: 12px;
-  color: #6b7280;
-  line-height: 1.55;
-  margin: 0;
-  text-align: center;
-  flex: 1;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-/* Badges compteurs */
-.ent-badges {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: nowrap;
-  gap: 6px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-  margin-top: auto;
-  white-space: nowrap;
-}
-
-.ent-badge-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-}
-
-.ent-badge-num {
-  font-family: 'Sarun Pro', sans-serif;
-  font-size: 20px;
-  font-weight: 800;
-  color: var(--navy);
-  line-height: 1;
-}
-
-.ent-badge-lbl {
-  font-size: 10px;
-  font-weight: 600;
-  color: #9ca3af;
-  text-transform: uppercase;
-  letter-spacing: .5px;
-  white-space: nowrap;
-}
-
-.ent-badge-sep {
-  color: #d1d5db;
-  font-size: 20px;
-  line-height: 1;
-  align-self: center;
-  user-select: none;
-}
-
-/* Bouton réinitialiser vide */
-.btn--blue { background: var(--blue); color: #fff; border-radius: 8px; padding: 8px 18px; font-weight: 600; border: none; cursor: pointer; font-family: 'Open Sans', sans-serif; }
-.btn--blue:hover { background: #2286e8; }
-
-/* Skeleton */
-.ent-card--skeleton { pointer-events: none; gap: 14px; }
-.sk-logo-wrap { display: flex; justify-content: center; }
-.sk-logo {
-  width: 68px;
-  height: 68px;
-  border-radius: 14px;
-  background: linear-gradient(90deg, #e9ecef 25%, #f0f0f0 50%, #e9ecef 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s infinite;
-}
-.sk-lines { flex: 1; display: flex; flex-direction: column; gap: 8px; }
-.sk-footer {
-  height: 36px;
-  border-radius: 8px;
-  background: linear-gradient(90deg, #e9ecef 25%, #f0f0f0 50%, #e9ecef 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s infinite;
-  margin-top: auto;
-}
-.sk-line {
-  height: 11px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #e9ecef 25%, #f0f0f0 50%, #e9ecef 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s infinite;
-}
-.sk-line--lg { width: 60%; }
-.sk-line--md { width: 75%; }
-.sk-line--sm { width: 40%; }
-@keyframes shimmer {
-  0%   { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-
-/* Vide */
-.ent-empty { text-align: center; padding: 80px 20px; }
-.empty-icon { font-size: 52px; color: #d1d5db; margin-bottom: 16px; }
-.empty-title { font-size: 16px; color: #6b7280; margin-bottom: 20px; }
-
-/* Container */
-.container {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 0 24px;
-}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
